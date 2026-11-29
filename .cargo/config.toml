@@ -1,0 +1,4 @@
+# Head units run OpenSSH 6.2, whose host keys are ECDSA (off by default with the
+# Windows crypto backend), ssh-rsa or ssh-dss (off by default in libssh2).
+[env]
+CFLAGS = "-DLIBSSH2_ECDSA_WINCNG -DLIBSSH2_RSA_SHA1_ENABLE -DLIBSSH2_DSA_ENABLE"
