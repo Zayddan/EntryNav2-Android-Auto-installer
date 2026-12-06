@@ -14,6 +14,9 @@ impl App {
         let enable_block = self.maintenance_block(Action::Enable);
         let disable_block = self.maintenance_block(Action::Disable);
         let uninstall_block = self.maintenance_block(Action::Uninstall);
+        let logs_on_block = self.maintenance_block(Action::LogsOn);
+        let logs_off_block = self.maintenance_block(Action::LogsOff);
+        let save_block = self.maintenance_block(Action::SaveLogs);
         let installed = self
             .car_info
             .as_ref()
@@ -74,7 +77,8 @@ impl App {
                 if secondary_button(ui, "Reboot", reboot_block.is_none()).clicked() {
                     let running = self.car_info.as_ref().is_some_and(|i| i.running);
                     let mut lines = vec![
-                        "The iDrive screen goes dark and restarts (about a minute).".to_string(),
+                        "The iDrive screen stays black for up to 3 minutes, then restarts."
+                            .to_string(),
                         "Keep the ignition on until it is back.".into(),
                     ];
                     if running {
@@ -180,6 +184,66 @@ impl App {
             }
         });
 
+        card(ui, |ui| {
+            card_title(
+                ui,
+                "Logs",
+                Some("To report a problem to the project: keep logs, reproduce the problem, then save them here."),
+            );
+            if let Some(i) = self.car_info.as_ref().filter(|_| installed) {
+                ui.horizontal(|ui| {
+                    if i.keep_logs {
+                        pill(ui, "KEEP LOGS ON", GREEN);
+                    } else {
+                        pill(ui, "KEEP LOGS OFF", MUTED);
+                    }
+                });
+            }
+            ui.horizontal(|ui| {
+                if secondary_button(ui, "Keep logs", logs_on_block.is_none()).clicked() {
+                    self.confirm = Some(Confirm {
+                        action: Action::LogsOn,
+                        title: "Keep logs?".into(),
+                        lines: vec![
+                            "The file /var/local/data/AA/maintenance is created.".into(),
+                            "The iDrive app writes its log at once, the service from its next Start."
+                                .into(),
+                        ],
+                        warnings: Vec::new(),
+                        button: "Keep logs".into(),
+                        danger: false,
+                    });
+                }
+                if secondary_button(ui, "Turn logs off", logs_off_block.is_none()).clicked() {
+                    self.confirm = Some(Confirm {
+                        action: Action::LogsOff,
+                        title: "Turn logs off?".into(),
+                        lines: vec![
+                            "The file /var/local/data/AA/maintenance is removed.".into(),
+                            "The logs already written stay on the car.".into(),
+                        ],
+                        warnings: Vec::new(),
+                        button: "Turn off".into(),
+                        danger: false,
+                    });
+                }
+                if secondary_button(ui, "Save logs to this computer", save_block.is_none())
+                    .clicked()
+                {
+                    if let Some(dir) = rfd::FileDialog::new().pick_folder() {
+                        self.logs_dir = Some(dir);
+                        *action = Some(Action::SaveLogs);
+                    }
+                }
+            });
+            if logs_on_block == logs_off_block {
+                hint(ui, logs_on_block);
+            }
+            if save_block != logs_on_block || logs_on_block != logs_off_block {
+                hint(ui, save_block);
+            }
+        });
+
         Frame::none()
             .fill(tint(RED, 12))
             .stroke(Stroke::new(1.0_f32, tint(RED, 90)))
@@ -223,6 +287,14 @@ impl App {
                 Some("Android Auto is already enabled")
             }
             Action::Disable if info.disabled => Some("Android Auto is already disabled"),
+            Action::LogsOn | Action::LogsOff if !installed => {
+                Some("Android Auto is not installed on this car")
+            }
+            Action::LogsOn if info.keep_logs => Some("Logs are already kept"),
+            Action::LogsOff if !info.keep_logs => Some("Logs are already off"),
+            Action::SaveLogs if !info.has_logs => {
+                Some("No logs on the car yet: turn on Keep logs and reproduce the problem")
+            }
             _ => None,
         }
     }

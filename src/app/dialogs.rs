@@ -60,7 +60,7 @@ impl App {
                 (
                     RowState::Done,
                     "Head unit rebooting".to_string(),
-                    format!("The iDrive restarts in about a minute{what}"),
+                    format!("The screen stays black for up to 3 minutes, then the iDrive restarts{what}"),
                 )
             } else {
                 (
@@ -250,7 +250,10 @@ impl App {
 
         let mut steps = Vec::new();
         if op.reboot {
-            steps.push("Wait until the iDrive has restarted (about a minute).".to_string());
+            steps.push(
+                "Wait until the iDrive has restarted: the screen can stay black for up to 3 minutes."
+                    .to_string(),
+            );
         }
         steps.push("On the iDrive: Media › Android Auto › Start.".into());
         if op.usb {

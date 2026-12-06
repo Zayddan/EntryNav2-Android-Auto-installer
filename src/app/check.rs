@@ -251,6 +251,23 @@ impl App {
                         });
                     }
                 });
+                if r.complete {
+                    ui.add_space(8.0);
+                    ui.label(
+                        RichText::new(
+                            "Your car is not in the project's list? Share this report with the project.",
+                        )
+                        .size(12.5)
+                        .color(MUTED),
+                    );
+                    if secondary_button(ui, "Copy compatibility report", true).clicked() {
+                        ui.ctx().copy_text(r.compatibility_report());
+                        self.log(
+                            Level::Ok,
+                            "Compatibility report copied",
+                        );
+                    }
+                }
             });
         }
     }

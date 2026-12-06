@@ -162,6 +162,20 @@ impl Car {
         Ok(())
     }
 
+    /// Reads a whole file of the car; `None` when it does not exist or cannot be read.
+    pub fn read_file(&self, remote: &str) -> Result<Option<Vec<u8>>> {
+        let mut ch = self.sess.channel_session()?;
+        ch.exec(&format!(
+            "cat {} 2>/dev/null",
+            crate::scripts::sh_quote(remote)
+        ))?;
+        ch.send_eof()?;
+        let mut data = Vec::new();
+        ch.read_to_end(&mut data)?;
+        ch.wait_close()?;
+        Ok((ch.exit_status()? == 0).then_some(data))
+    }
+
     /// Starts a reboot; the head unit closes the connection.
     pub fn reboot(&self) {
         if let Ok(mut ch) = self.sess.channel_session() {

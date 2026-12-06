@@ -15,6 +15,7 @@ RUN apk add --no-cache openssh-server \
 COPY bin/ /sim/bin/
 COPY ld-linux-armhf.so.3 /lib/ld-linux-armhf.so.3
 COPY fake-aa-supervisor /sim/fake/aa-supervisor
+COPY compat /sim/compat
 RUN chmod 755 /sim/bin/* /sim/fake/* /lib/ld-linux-armhf.so.3 && mkdir -p /sim/log
 
 EXPOSE 22

@@ -2,6 +2,10 @@
 # The car's old BusyBox takes "timeout -t SECS"; the current one takes "timeout SECS".
 if [ "$1" = timeout ] && [ "$2" = -t ]; then
     shift 2
+    if [ "$3" = --compat ] && [ "$(head -c 4 "$2")" = "$(printf '\177ELF')" ]; then
+        cat /sim/compat
+        exit 0
+    fi
     exec /bin/busybox timeout "$@"
 fi
 exec /bin/busybox "$@"

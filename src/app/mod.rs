@@ -57,6 +57,9 @@ enum Action {
     Enable,
     Disable,
     Reboot,
+    LogsOn,
+    LogsOff,
+    SaveLogs,
     /// Writes a release archive to a USB stick (does not touch the car).
     WriteUsb,
     UpdateInstaller,
@@ -180,6 +183,8 @@ pub struct App {
 
     installer_update: Option<github::InstallerUpdate>,
     update_hidden: bool,
+
+    logs_dir: Option<PathBuf>,
 }
 
 impl App {
@@ -242,6 +247,7 @@ impl App {
             usb_remove_others: true,
             installer_update: None,
             update_hidden: false,
+            logs_dir: None,
         };
         if let Some(c) = crate::config::load_connection() {
             (app.host, app.port, app.user) = (c.host, c.port, c.user);
@@ -578,7 +584,14 @@ impl App {
         // Never start an action that is impossible or useless for the car's state.
         if matches!(
             action,
-            Action::Stop | Action::Uninstall | Action::Enable | Action::Disable | Action::Reboot
+            Action::Stop
+                | Action::Uninstall
+                | Action::Enable
+                | Action::Disable
+                | Action::Reboot
+                | Action::LogsOn
+                | Action::LogsOff
+                | Action::SaveLogs
         ) {
             if let Some(why) = self.maintenance_block(action) {
                 return self.log(Level::Warn, why);
@@ -692,6 +705,16 @@ impl App {
                     }
                 }
             }
+            Action::LogsOn | Action::LogsOff => {
+                let on = action == Action::LogsOn;
+                worker::spawn(c, move |c| worker::set_keep_logs(c, conn, on));
+            }
+            Action::SaveLogs => {
+                let Some(dir) = self.logs_dir.take() else {
+                    return;
+                };
+                worker::spawn(c, move |c| worker::save_logs(c, conn, dir));
+            }
         }
         self.task = Some(action);
     }
@@ -765,6 +788,28 @@ impl App {
                         ],
                         button: "Check it anyway".into(),
                         danger: true,
+                    });
+                }
+                Msg::LogsSaved(folder, files) => {
+                    self.dialog = Some(Dialog {
+                        success: true,
+                        title: "Logs saved".into(),
+                        subtitle: folder.display().to_string(),
+                        rows: files
+                            .into_iter()
+                            .map(|f| (RowState::Done, f, String::new()))
+                            .collect(),
+                        warnings: vec![
+                            "The logs can contain your phone's name and Bluetooth address.".into(),
+                        ],
+                        steps_title: "Next steps",
+                        steps: vec![
+                            "Open an issue on the EntryNav2-Android-Auto project and describe \
+                             the problem."
+                                .into(),
+                            "Attach the files of this folder to the issue.".into(),
+                            "Turn Keep logs off once the problem is solved.".into(),
+                        ],
                     });
                 }
                 Msg::InstallerUpdate(u) => self.installer_update = Some(u),

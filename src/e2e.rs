@@ -215,6 +215,39 @@ fn e2e_fake_head_unit() {
     run(|c| worker::set_enabled(c, conn.clone(), true, false)).ok("enable");
     assert!(!exists(&conn, "/var/local/data/AA/app.disable"));
 
+    println!("logs");
+    run(|c| worker::set_keep_logs(c, conn.clone(), false)).err("logs off", "already off");
+    let dir = std::env::temp_dir().join(format!("entryaa-e2e-{}", std::process::id()));
+    run(|c| worker::save_logs(c, conn.clone(), dir.clone())).err("save without logs", "no logs");
+    assert!(!dir.exists(), "folder created without logs");
+    let r = run(|c| worker::set_keep_logs(c, conn.clone(), true)).ok("logs on");
+    assert!(exists(&conn, "/var/local/data/AA/maintenance"));
+    assert!(car_info(&r).keep_logs);
+    run(|c| worker::set_keep_logs(c, conn.clone(), true)).err("logs on", "already kept");
+    sh(&conn, "echo app-line > /var/local/data/AA/app.log");
+    let r = run(|c| worker::save_logs(c, conn.clone(), dir.clone())).ok("save logs");
+    let (folder, files) = r
+        .msgs
+        .iter()
+        .find_map(|m| match m {
+            Msg::LogsSaved(f, s) => Some((f.clone(), s.clone())),
+            _ => None,
+        })
+        .expect("logs saved");
+    assert_eq!(files, ["app.log (1 KB)"]);
+    assert_eq!(
+        std::fs::read_to_string(folder.join("app.log")).unwrap(),
+        "app-line\n"
+    );
+    assert!(std::fs::read_to_string(folder.join("info.txt"))
+        .unwrap()
+        .contains("Keep logs: on"));
+    std::fs::remove_dir_all(&dir).unwrap();
+    run(|c| worker::set_keep_logs(c, conn.clone(), false)).ok("logs off");
+    assert!(!exists(&conn, "/var/local/data/AA/maintenance"));
+    assert!(exists(&conn, "/var/local/data/AA/app.log"));
+    sh(&conn, "rm -f /var/local/data/AA/app.log");
+
     println!("uninstall");
     sh(&conn, "rm -f /sim/log/*");
     let r = run(|c| worker::uninstall(c, conn.clone(), true, false, false)).ok("uninstall");

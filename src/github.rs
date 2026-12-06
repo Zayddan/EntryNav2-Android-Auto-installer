@@ -122,7 +122,29 @@ impl Release {
     /// The release notes say it was not tried in a car yet.
     pub fn not_tried_in_car(&self) -> bool {
         let body = self.body.as_deref().unwrap_or("").to_lowercase();
-        body.contains("pas encore essayée en voiture") || body.contains("not yet tried in a car")
+        if [
+            "pas encore essayée en voiture",
+            "not yet tried in a car",
+            "not tried in a car yet",
+        ]
+        .iter()
+        .any(|s| body.contains(s))
+        {
+            return true;
+        }
+        let summary = body.split("\n\n").next().unwrap_or("");
+        let pc_only = ["tested on pc", "testée sur pc", "testé sur pc"]
+            .iter()
+            .any(|s| summary.contains(s));
+        let in_car = [
+            "tried on a car",
+            "tried in a car",
+            "essayée en voiture",
+            "essayé en voiture",
+        ]
+        .iter()
+        .any(|s| summary.contains(s));
+        pc_only && !in_car
     }
 
     pub fn published_date(&self) -> &str {
@@ -460,6 +482,44 @@ mod tests {
             let text = status_text(StatusCode::from_u16(code).unwrap());
             assert!(text.contains(needle), "{code}: {text}");
             assert!(!text.contains("http") && text.len() < 100, "{text}");
+        }
+    }
+
+    #[test]
+    fn tried_in_car_from_release_notes() {
+        let release = |body: &str| Release {
+            tag_name: "v0.13.0-rc.18".into(),
+            prerelease: true,
+            draft: false,
+            published_at: None,
+            body: Some(body.into()),
+            html_url: None,
+            assets: vec![],
+        };
+        let more =
+            "\n\nIt installs **from a USB stick, without a PC**, on a car that runs 0.13.0-rc.10. \
+                    Tried in a car (X1 F48) in a personal build.";
+        for pc_only in [
+            "Release candidate. Tested on PC and under QEMU with the car's libraries.",
+            "Release candidate. Tested on PC and under QEMU with the car's libraries; \
+             its change is not yet tried on a 2024 unit.",
+            "Release candidate. Tested on PC and under QEMU, **not tried in a car yet**.",
+        ] {
+            assert!(
+                release(&format!("{pc_only}{more}")).not_tried_in_car(),
+                "{pc_only}"
+            );
+        }
+        for in_car in [
+            "Release candidate. Tested on PC and under QEMU with the car's libraries; \
+             its two changes were also tried on a car (see below).",
+            "Stable version, tried in a car on the reference G20.",
+            "",
+        ] {
+            assert!(
+                !release(&format!("{in_car}{more}")).not_tried_in_car(),
+                "{in_car}"
+            );
         }
     }
 

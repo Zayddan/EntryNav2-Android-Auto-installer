@@ -220,7 +220,11 @@ impl App {
         } else {
             "You will have to reboot the head unit yourself.".into()
         });
-        lines.push("Keep the ignition on until the end (about a minute).".into());
+        lines.push(if self.reboot_after {
+            "Keep the ignition on until the iDrive is back (up to 4 minutes).".into()
+        } else {
+            "Keep the ignition on until the end (about a minute).".into()
+        });
 
         if self.is_prerelease_selected() {
             let not_in_car = self

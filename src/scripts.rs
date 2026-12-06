@@ -94,6 +94,10 @@ fi
 [ -f /var/local/data/AA/app-guard ] && echo '@@GUARD'
 pidof aa-supervisor entry-aad >/dev/null 2>&1 && echo '@@RUNNING'
 [ -e /var/local/data/AA/usb ] && echo '@@USB'
+[ -f /var/local/data/AA/maintenance ] && echo '@@KEEPLOGS'
+for f in app.log app.old.log service.log service.old.log update-report.txt; do
+    [ -s "/var/local/data/AA/$f" ] && echo '@@HASLOGS' && break
+done
 # Archives already checked and still waiting in /tmp (gone after a reboot).
 for d in /tmp/entrynav2-android-auto-*; do
     [ -d "$d" ] && echo "@@STAGED|${d#/tmp/entrynav2-android-auto-}"
@@ -119,6 +123,9 @@ pub struct CarInfo {
     pub running: bool,
     /// `/var/local/data/AA/usb` exists: Android Auto over a USB cable.
     pub usb_mode: bool,
+    /// `/var/local/data/AA/maintenance` exists: the app and the service keep their logs.
+    pub keep_logs: bool,
+    pub has_logs: bool,
     /// Versions whose checked archive is still extracted in /tmp.
     pub staged: Vec<String>,
 }
@@ -131,6 +138,8 @@ pub fn parse_info(lines: &[String]) -> CarInfo {
         guard: false,
         running: false,
         usb_mode: false,
+        keep_logs: false,
+        has_logs: false,
         staged: Vec::new(),
     };
     // Versions found in the program: the longest wins ("0.13.0-rc.10"
@@ -159,6 +168,8 @@ pub fn parse_info(lines: &[String]) -> CarInfo {
             "@@GUARD" => info.guard = true,
             "@@RUNNING" => info.running = true,
             "@@USB" => info.usb_mode = true,
+            "@@KEEPLOGS" => info.keep_logs = true,
+            "@@HASLOGS" => info.has_logs = true,
             _ => {
                 if let Some(v) = l.strip_prefix("@@SYSVER|") {
                     info.sysver = v.trim().to_string();
@@ -263,6 +274,7 @@ pub enum CompatLevel {
 pub struct CompatLine {
     pub level: CompatLevel,
     pub text: String,
+    pub raw: String,
     /// `@block` that only affects wireless (USB is still possible).
     pub wireless_only: bool,
 }
@@ -319,6 +331,7 @@ fn parse_compat(line: &str) -> Option<CompatLine> {
     Some(CompatLine {
         level,
         text: rest.replace('|', "  ·  "),
+        raw: line.to_string(),
         wireless_only,
     })
 }
@@ -369,6 +382,36 @@ pub fn parse_check(version: &str, lines: &[String]) -> CheckReport {
 }
 
 impl CheckReport {
+    /// Text for a compatibility report in an issue of the project.
+    pub fn compatibility_report(&self) -> String {
+        let mut s = format!(
+            "Compatibility check of EntryNav2-Android-Auto {}\n\n```text\n",
+            self.version
+        );
+        s.push_str(&format!("/etc/version: {}\n", self.sysver));
+        if let Some(kb) = self.free_kb {
+            s.push_str(&format!("Free on /: {} MB\n", kb / 1024));
+        }
+        if self.ld_issues.is_empty() {
+            s.push_str("Libraries: nothing missing\n");
+        } else {
+            s.push_str("Libraries:\n");
+            for l in &self.ld_issues {
+                s.push_str(&format!("  {l}\n"));
+            }
+        }
+        s.push_str("aa-supervisor --compat:\n");
+        for c in &self.compat {
+            s.push_str(&c.raw);
+            s.push('\n');
+        }
+        s.push_str(&format!(
+            "```\n\nMade with the Android Auto Installer {}.\n",
+            env!("CARGO_PKG_VERSION")
+        ));
+        s
+    }
+
     /// Fail-safe: anything missing or unreadable blocks the installation.
     pub fn verdict(&self) -> Verdict {
         let mut reasons = Vec::new();
@@ -638,6 +681,22 @@ fi
 echo '@@STOP_OK|stopped'
 "#;
 
+pub const LOGS_ON_SCRIPT: &str = r#"exec 2>&1
+mkdir -p /var/local/data/AA && touch /var/local/data/AA/maintenance && echo '@@LOGS_ON'
+"#;
+
+pub const LOGS_OFF_SCRIPT: &str = r#"exec 2>&1
+rm -f /var/local/data/AA/maintenance && echo '@@LOGS_OFF'
+"#;
+
+pub const LOG_FILES: &[&str] = &[
+    "app.log",
+    "app.old.log",
+    "service.log",
+    "service.old.log",
+    "update-report.txt",
+];
+
 /// Selects Android Auto over a USB cable (docs/USB.md), needed when the
 /// wireless is not compatible. An existing file (maybe a port name) is kept.
 pub const USB_MODE_SCRIPT: &str = r#"exec 2>&1
@@ -746,6 +805,23 @@ opt/aa/aa-supervisor: OK
             "@@APPVER|0.12.0\n@@DISABLED\n@@GUARD\n@@RUNNING\n@@USB",
         ));
         assert!(i.disabled && i.guard && i.running && i.usb_mode);
+    }
+
+    #[test]
+    fn logs_state_and_compatibility_report() {
+        let i = parse_info(&lines("@@APPVER|0.12.0\n@@KEEPLOGS\n@@HASLOGS"));
+        assert!(i.keep_logs && i.has_logs);
+        let i = parse_info(&lines("@@APPVER|0.12.0"));
+        assert!(!i.keep_logs && !i.has_logs);
+        assert!(info_script(&[]).contains("/var/local/data/AA/maintenance"));
+
+        let s = parse_check("0.12.0", &lines(GOOD)).compatibility_report();
+        assert!(s.contains("EntryNav2-Android-Auto 0.12.0"), "{s}");
+        assert!(s.contains("/etc/version: EntryNav2_19-07"), "{s}");
+        assert!(s.contains("Free on /: 121 MB"), "{s}");
+        assert!(s.contains("Libraries: nothing missing"), "{s}");
+        assert!(s.contains("\n@ok|screen|1280x480\n@warn|usb|slow\n"), "{s}");
+        assert_eq!(s.matches("```").count(), 2, "{s}");
     }
 
     #[test]

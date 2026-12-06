@@ -47,6 +47,7 @@ pub enum Msg {
     UsbWritten,
     /// The archive cannot be verified: the user must agree before its program runs.
     NeedsConsent(String),
+    LogsSaved(PathBuf, Vec<String>),
     InstallerUpdate(github::InstallerUpdate),
     InstallerReplaced,
     TaskEnd,
@@ -735,9 +736,118 @@ pub fn set_enabled(ctx: &Ctx, conn: ConnParams, enable: bool, reboot: bool) -> R
     Ok(())
 }
 
+pub fn set_keep_logs(ctx: &Ctx, conn: ConnParams, on: bool) -> Result<()> {
+    let car = connect(ctx, &conn)?;
+    let info = read_info(ctx, &car)?;
+    if info.installed == scripts::Installed::None {
+        bail!("Android Auto is not installed on this car. Nothing was changed.");
+    }
+    if on == info.keep_logs {
+        bail!(
+            "Logs are already {}. Nothing was changed.",
+            if on { "kept" } else { "off" }
+        );
+    }
+    let (script, marker) = if on {
+        (scripts::LOGS_ON_SCRIPT, "@@LOGS_ON")
+    } else {
+        (scripts::LOGS_OFF_SCRIPT, "@@LOGS_OFF")
+    };
+    let (_, lines) = run_logged(ctx, &car, script)?;
+    if !lines.iter().any(|l| l == marker) {
+        bail!("the command failed");
+    }
+    if on {
+        ctx.ok("Logs are kept (file maintenance): the iDrive app logs at once, the service from its next Start");
+    } else {
+        ctx.ok("Logs turned off. The logs already written stay on the car");
+    }
+    read_info(ctx, &car)?;
+    Ok(())
+}
+
+pub fn save_logs(ctx: &Ctx, conn: ConnParams, dir: PathBuf) -> Result<()> {
+    let car = connect(ctx, &conn)?;
+    let info = read_info(ctx, &car)?;
+    if !info.has_logs {
+        bail!("there are no logs on the car. Turn on Keep logs, reproduce the problem, then save them. Nothing was saved.");
+    }
+    let folder = dir.join(format!("EntryAA-logs-{}", timestamp()));
+    std::fs::create_dir_all(&folder)
+        .map_err(|e| anyhow::anyhow!("cannot create {} ({e})", folder.display()))?;
+    let mut saved = Vec::new();
+    for name in scripts::LOG_FILES {
+        ctx.busy(&format!("Reading {name}…"));
+        if let Some(data) = car.read_file(&format!("/var/local/data/AA/{name}"))? {
+            if !data.is_empty() {
+                std::fs::write(folder.join(name), &data)?;
+                saved.push(format!("{name} ({} KB)", data.len().div_ceil(1024)));
+            }
+        }
+    }
+    let installed = match &info.installed {
+        scripts::Installed::Version(v) => v.clone(),
+        scripts::Installed::Unknown => "unknown version".into(),
+        scripts::Installed::None => "not installed".into(),
+    };
+    std::fs::write(
+        folder.join("info.txt"),
+        format!(
+            "Saved by the Android Auto Installer {}\nHead unit software (/etc/version): {}\n\
+             Android Auto: {installed}\nKeep logs: {}\nFiles: {}\n",
+            env!("CARGO_PKG_VERSION"),
+            info.sysver,
+            if info.keep_logs { "on" } else { "off" },
+            saved.join(", ")
+        ),
+    )?;
+    ctx.ok(format!("Logs saved to {}", folder.display()));
+    ctx.send(Msg::LogsSaved(folder, saved));
+    Ok(())
+}
+
+fn timestamp() -> String {
+    stamp(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0),
+    )
+}
+
+fn stamp(secs: u64) -> String {
+    let days = (secs / 86_400) as i64;
+    let rem = secs % 86_400;
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!(
+        "{y:04}{m:02}{d:02}-{:02}{:02}{:02}",
+        rem / 3600,
+        rem % 3600 / 60,
+        rem % 60
+    )
+}
+
 pub fn reboot(ctx: &Ctx, conn: ConnParams) -> Result<()> {
     let car = connect(ctx, &conn)?;
     car.reboot();
     ctx.ok("Reboot started");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn folder_timestamp() {
+        assert_eq!(super::stamp(0), "19700101-000000");
+        assert_eq!(super::stamp(951_782_400), "20000229-000000");
+        assert_eq!(super::stamp(1_796_563_845), "20261206-133045");
+    }
 }
