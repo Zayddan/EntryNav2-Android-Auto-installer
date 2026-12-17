@@ -61,11 +61,11 @@ impl App {
                 },
                 _ => None,
             };
-            Frame::none()
+            Frame::new()
                 .fill(tint(ORANGE, 14))
                 .stroke(Stroke::new(1.0_f32, tint(ORANGE, 100)))
-                .rounding(14.0)
-                .inner_margin(Margin::same(20.0))
+                .corner_radius(14.0)
+                .inner_margin(Margin::same(20))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     card_title(

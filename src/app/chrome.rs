@@ -4,10 +4,10 @@ use super::*;
 
 impl App {
     pub(super) fn ui_sidebar(&mut self, ui: &mut egui::Ui) {
-        egui::TopBottomPanel::bottom("sidebar_status")
-            .frame(Frame::none())
+        egui::Panel::bottom("sidebar_status")
+            .frame(Frame::new())
             .show_separator_line(false)
-            .show_inside(ui, |ui| self.ui_sidebar_status(ui));
+            .show(ui, |ui| self.ui_sidebar_status(ui));
 
         ui.add_space(6.0);
         logo(ui);
@@ -57,11 +57,11 @@ impl App {
     }
 
     pub(super) fn ui_sidebar_status(&mut self, ui: &mut egui::Ui) {
-        Frame::none()
+        Frame::new()
             .fill(CARD)
             .stroke(Stroke::new(1.0_f32, BORDER))
-            .rounding(12.0)
-            .inner_margin(Margin::same(12.0))
+            .corner_radius(12.0)
+            .inner_margin(Margin::same(12))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.vertical(|ui| {
@@ -236,11 +236,11 @@ impl App {
         let updating = self.task == Some(Action::UpdateInstaller);
         let busy = self.busy();
         let (mut update, mut later) = (false, false);
-        Frame::none()
+        Frame::new()
             .fill(tint(ACCENT, 30))
             .stroke(Stroke::new(1.0_f32, tint(ACCENT, 120)))
-            .rounding(12.0)
-            .inner_margin(Margin::symmetric(16.0, 10.0))
+            .corner_radius(12.0)
+            .inner_margin(Margin::symmetric(16, 10))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
@@ -270,7 +270,7 @@ impl App {
                             egui::Button::new(bold("Update").size(13.0).color(Color32::WHITE))
                                 .fill(if busy { tint(ACCENT, 70) } else { ACCENT })
                                 .stroke(Stroke::NONE)
-                                .rounding(BUTTON_ROUNDING)
+                                .corner_radius(BUTTON_ROUNDING)
                                 .min_size(egui::vec2(90.0, 28.0));
                         update = ui
                             .add_enabled(!busy, btn)

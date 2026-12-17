@@ -1,8 +1,8 @@
 //! Dark theme and reusable UI components.
 
 use eframe::egui::{
-    self, pos2, vec2, Align2, Color32, CursorIcon, FontData, FontDefinitions, FontFamily, FontId,
-    Frame, Margin, Response, RichText, Rounding, Sense, Stroke, TextStyle, Ui,
+    self, pos2, vec2, Align2, Color32, CornerRadius, CursorIcon, FontData, FontDefinitions,
+    FontFamily, FontId, Frame, Margin, Response, RichText, Sense, Stroke, TextStyle, Ui,
 };
 
 pub const BG: Color32 = Color32::from_rgb(14, 17, 23);
@@ -20,7 +20,9 @@ pub const GREEN: Color32 = Color32::from_rgb(52, 199, 123);
 pub const ORANGE: Color32 = Color32::from_rgb(245, 165, 36);
 pub const RED: Color32 = Color32::from_rgb(240, 82, 90);
 
+/// egui now blends in gamma space: the curve keeps the strength tints had with egui 0.29.
 pub fn tint(c: Color32, alpha: u8) -> Color32 {
+    let alpha = ((alpha as f32 / 255.0).powf(0.4) * 255.0).round() as u8;
     Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), alpha)
 }
 
@@ -81,7 +83,7 @@ fn install_fonts(ctx: &egui::Context) {
         .unwrap_or_default();
 
     let has_regular = if let Some(fd) = load(&regular) {
-        fonts.font_data.insert("ui".into(), fd);
+        fonts.font_data.insert("ui".into(), std::sync::Arc::new(fd));
         fonts
             .families
             .entry(FontFamily::Proportional)
@@ -94,7 +96,9 @@ fn install_fonts(ctx: &egui::Context) {
 
     let mut bold_list = defaults;
     if let Some(fd) = load(&semibold) {
-        fonts.font_data.insert("ui-bold".into(), fd);
+        fonts
+            .font_data
+            .insert("ui-bold".into(), std::sync::Arc::new(fd));
         bold_list.insert(0, "ui-bold".into());
     } else if has_regular {
         bold_list.insert(0, "ui".into());
@@ -106,17 +110,17 @@ fn install_fonts(ctx: &egui::Context) {
 pub fn apply(ctx: &egui::Context) {
     install_fonts(ctx);
 
-    let mut style = (*ctx.style()).clone();
+    let mut style = (*ctx.global_style()).clone();
     let mut v = egui::Visuals::dark();
     v.panel_fill = BG;
     v.window_fill = CARD;
     v.extreme_bg_color = Color32::from_rgb(12, 15, 21);
     v.faint_bg_color = CARD_INNER;
-    v.code_bg_color = CONSOLE;
+    v.code.bg_color = CONSOLE;
     v.hyperlink_color = ACCENT_HOVER;
     v.selection.bg_fill = tint(ACCENT, 150);
     v.selection.stroke = Stroke::new(1.0_f32, Color32::WHITE);
-    v.window_rounding = Rounding::same(12.0);
+    v.window_corner_radius = CornerRadius::same(12);
     v.window_stroke = Stroke::new(1.0_f32, BORDER);
 
     let w = &mut v.widgets;
@@ -150,7 +154,7 @@ pub fn apply(ctx: &egui::Context) {
         &mut w.active,
         &mut w.open,
     ] {
-        s.rounding = Rounding::same(8.0);
+        s.corner_radius = CornerRadius::same(8);
     }
     style.visuals = v;
 
@@ -177,11 +181,11 @@ pub fn apply(ctx: &egui::Context) {
 }
 
 pub fn card<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
-    let r = Frame::none()
+    let r = Frame::new()
         .fill(CARD)
         .stroke(Stroke::new(1.0_f32, BORDER))
-        .rounding(14.0)
-        .inner_margin(Margin::same(20.0))
+        .corner_radius(14.0)
+        .inner_margin(Margin::same(20))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             add(ui)
@@ -208,11 +212,11 @@ pub fn page_header(ui: &mut Ui, title: &str, subtitle: &str) {
 }
 
 pub fn banner(ui: &mut Ui, color: Color32, icon: Icon, title: &str, lines: &[String]) {
-    Frame::none()
+    Frame::new()
         .fill(tint(color, 30))
         .stroke(Stroke::new(1.0_f32, tint(color, 120)))
-        .rounding(12.0)
-        .inner_margin(Margin::symmetric(18.0, 14.0))
+        .corner_radius(12.0)
+        .inner_margin(Margin::symmetric(18, 14))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
@@ -286,10 +290,10 @@ pub const BUTTON_ROUNDING: f32 = 8.0;
 
 /// Status badge: information only, never clickable.
 pub fn pill(ui: &mut Ui, text: &str, color: Color32) {
-    Frame::none()
+    Frame::new()
         .fill(tint(color, 50))
-        .rounding(20.0)
-        .inner_margin(Margin::symmetric(8.0, 2.0))
+        .corner_radius(20.0)
+        .inner_margin(Margin::symmetric(8, 2))
         .show(ui, |ui| {
             ui.label(
                 bold(text)
@@ -303,7 +307,7 @@ pub fn primary_button(ui: &mut Ui, text: &str, enabled: bool) -> Response {
     let btn = egui::Button::new(bold(text).size(15.0).color(Color32::WHITE))
         .fill(if enabled { ACCENT } else { tint(ACCENT, 70) })
         .stroke(Stroke::NONE)
-        .rounding(BUTTON_ROUNDING)
+        .corner_radius(BUTTON_ROUNDING)
         .min_size(vec2(180.0, 42.0));
     ui.add_enabled(enabled, btn)
         .on_hover_cursor(CursorIcon::PointingHand)
@@ -313,7 +317,7 @@ pub fn danger_button(ui: &mut Ui, text: &str, enabled: bool) -> Response {
     let btn = egui::Button::new(bold(text).size(14.5).color(Color32::WHITE))
         .fill(if enabled { RED } else { tint(RED, 60) })
         .stroke(Stroke::NONE)
-        .rounding(BUTTON_ROUNDING)
+        .corner_radius(BUTTON_ROUNDING)
         .min_size(vec2(150.0, 38.0));
     ui.add_enabled(enabled, btn)
         .on_hover_cursor(CursorIcon::PointingHand)
@@ -323,7 +327,7 @@ pub fn secondary_button(ui: &mut Ui, text: &str, enabled: bool) -> Response {
     let btn = egui::Button::new(RichText::new(text).size(14.5).color(TEXT))
         .fill(CARD_INNER)
         .stroke(Stroke::new(1.0_f32, BORDER_STRONG))
-        .rounding(BUTTON_ROUNDING)
+        .corner_radius(BUTTON_ROUNDING)
         .min_size(vec2(120.0, 38.0));
     ui.add_enabled(enabled, btn)
         .on_hover_cursor(CursorIcon::PointingHand)
@@ -334,7 +338,7 @@ pub fn small_button(ui: &mut Ui, text: &str, color: Color32, outline: Color32) -
     let btn = egui::Button::new(RichText::new(text).size(13.0).color(color))
         .fill(Color32::TRANSPARENT)
         .stroke(Stroke::new(1.0_f32, outline))
-        .rounding(BUTTON_ROUNDING)
+        .corner_radius(BUTTON_ROUNDING)
         .min_size(vec2(0.0, 28.0));
     ui.add(btn).on_hover_cursor(CursorIcon::PointingHand)
 }
@@ -356,7 +360,7 @@ pub fn field(
                 .password(password)
                 .hint_text(hint)
                 .margin(vec2(10.0, 8.0))
-                .desired_width(width),
+                .desired_width(width + 20.0),
         )
     })
     .inner
@@ -437,10 +441,10 @@ pub fn status_row(ui: &mut Ui, state: RowState, title: &str, detail: &str) {
 }
 
 pub fn stat_tile(ui: &mut Ui, label: &str, value: &str, color: Color32) {
-    Frame::none()
+    Frame::new()
         .fill(CARD_INNER)
-        .rounding(10.0)
-        .inner_margin(Margin::symmetric(14.0, 12.0))
+        .corner_radius(10.0)
+        .inner_margin(Margin::symmetric(14, 12))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = 4.0;
@@ -451,10 +455,10 @@ pub fn stat_tile(ui: &mut Ui, label: &str, value: &str, color: Color32) {
 
 /// Segmented control.
 pub fn segmented<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, options: &[(T, &str)]) {
-    Frame::none()
+    Frame::new()
         .fill(CARD_INNER)
-        .rounding(10.0)
-        .inner_margin(Margin::same(4.0))
+        .corner_radius(10.0)
+        .inner_margin(Margin::same(4))
         .show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
@@ -471,7 +475,7 @@ pub fn segmented<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, options: &[(T,
                         Color32::TRANSPARENT
                     })
                     .stroke(Stroke::NONE)
-                    .rounding(8.0)
+                    .corner_radius(8.0)
                     .min_size(vec2(130.0, 32.0));
                     if ui
                         .add(btn)

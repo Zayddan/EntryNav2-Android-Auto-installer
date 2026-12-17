@@ -289,8 +289,8 @@ impl App {
     /// The result window, over a dimmed app.
     pub(super) fn ui_dialog(&mut self, ctx: &egui::Context) {
         let Some(d) = &self.dialog else { return };
-        let screen = ctx.screen_rect();
-        egui::Area::new(egui::Id::new("dialog_overlay"))
+        let screen = ctx.content_rect();
+        egui::Area::new(egui::Id::unique("dialog_overlay"))
             .order(egui::Order::Foreground)
             .fixed_pos(screen.min)
             .show(ctx, |ui| {
@@ -305,15 +305,15 @@ impl App {
         } else {
             (RED, Icon::Cross)
         };
-        egui::Area::new(egui::Id::new("dialog"))
+        egui::Area::new(egui::Id::unique("dialog"))
             .order(egui::Order::Tooltip)
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
-                Frame::none()
+                Frame::new()
                     .fill(CARD)
                     .stroke(Stroke::new(1.0_f32, tint(color, 140)))
-                    .rounding(18.0)
-                    .inner_margin(Margin::same(28.0))
+                    .corner_radius(18.0)
+                    .inner_margin(Margin::same(28))
                     .show(ui, |ui| {
                         ui.set_width(540.0_f32.min(screen.width() - 80.0));
                         ui.vertical_centered(|ui| {
@@ -332,10 +332,10 @@ impl App {
 
                         if !d.warnings.is_empty() {
                             ui.add_space(4.0);
-                            Frame::none()
+                            Frame::new()
                                 .fill(tint(ORANGE, 22))
-                                .rounding(10.0)
-                                .inner_margin(Margin::symmetric(12.0, 8.0))
+                                .corner_radius(10.0)
+                                .inner_margin(Margin::symmetric(12, 8))
                                 .show(ui, |ui| {
                                     ui.set_width(ui.available_width());
                                     for w in &d.warnings {
@@ -398,9 +398,9 @@ impl App {
             return;
         }
         Self::overlay(ctx, "about_overlay");
-        let screen = ctx.screen_rect();
+        let screen = ctx.content_rect();
         let mut close = false;
-        egui::Area::new(egui::Id::new("about"))
+        egui::Area::new(egui::Id::unique("about"))
             .order(egui::Order::Tooltip)
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
@@ -484,8 +484,8 @@ impl App {
 
     /// Dims the app and blocks clicks on it while a window is open.
     pub(super) fn overlay(ctx: &egui::Context, id: &str) {
-        let screen = ctx.screen_rect();
-        egui::Area::new(egui::Id::new(id))
+        let screen = ctx.content_rect();
+        egui::Area::new(egui::Id::unique(id))
             .order(egui::Order::Foreground)
             .fixed_pos(screen.min)
             .show(ctx, |ui| {
@@ -496,11 +496,11 @@ impl App {
     }
 
     pub(super) fn window_frame(color: Color32) -> Frame {
-        Frame::none()
+        Frame::new()
             .fill(CARD)
             .stroke(Stroke::new(1.0_f32, tint(color, 140)))
-            .rounding(18.0)
-            .inner_margin(Margin::same(28.0))
+            .corner_radius(18.0)
+            .inner_margin(Margin::same(28))
     }
 
     /// Shown once at start-up: the safety rules, accepted for the session.
@@ -509,9 +509,9 @@ impl App {
             return;
         }
         Self::overlay(ctx, "welcome_overlay");
-        let screen = ctx.screen_rect();
+        let screen = ctx.content_rect();
         let (mut accept, mut quit) = (false, false);
-        egui::Area::new(egui::Id::new("welcome"))
+        egui::Area::new(egui::Id::unique("welcome"))
             .order(egui::Order::Tooltip)
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
@@ -579,10 +579,10 @@ impl App {
     pub(super) fn ui_confirm(&mut self, ctx: &egui::Context) {
         let Some(c) = &self.confirm else { return };
         Self::overlay(ctx, "confirm_overlay");
-        let screen = ctx.screen_rect();
+        let screen = ctx.content_rect();
         let color = if c.danger { RED } else { ACCENT };
         let (mut go, mut cancel) = (false, false);
-        egui::Area::new(egui::Id::new("confirm"))
+        egui::Area::new(egui::Id::unique("confirm"))
             .order(egui::Order::Tooltip)
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
@@ -602,10 +602,10 @@ impl App {
                     }
                     if !c.warnings.is_empty() {
                         ui.add_space(6.0);
-                        Frame::none()
+                        Frame::new()
                             .fill(tint(ORANGE, 22))
-                            .rounding(10.0)
-                            .inner_margin(Margin::symmetric(12.0, 8.0))
+                            .corner_radius(10.0)
+                            .inner_margin(Margin::symmetric(12, 8))
                             .show(ui, |ui| {
                                 ui.set_width(ui.available_width());
                                 for w in &c.warnings {

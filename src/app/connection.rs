@@ -14,11 +14,11 @@ impl App {
             return;
         }
         let busy = self.busy();
-        Frame::none()
+        Frame::new()
             .fill(tint(ORANGE, 24))
             .stroke(Stroke::new(1.0_f32, tint(ORANGE, 110)))
-            .rounding(12.0)
-            .inner_margin(Margin::symmetric(18.0, 14.0))
+            .corner_radius(12.0)
+            .inner_margin(Margin::symmetric(18, 14))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {

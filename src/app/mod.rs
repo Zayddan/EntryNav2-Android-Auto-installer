@@ -31,7 +31,7 @@ enum SourceMode {
     Local,
 }
 
-#[derive(PartialEq, Eq, Hash, Clone, Copy)]
+#[derive(Debug, PartialEq, Eq, Hash, Clone, Copy)]
 enum Page {
     Connection,
     Version,
@@ -885,7 +885,8 @@ fn radio_dot(ui: &mut egui::Ui, selected: bool) {
 }
 
 impl eframe::App for App {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = &ui.ctx().clone();
         self.drain_messages();
         // The address changed after connecting: lock everything again.
         if self.car_info.is_some()
@@ -906,53 +907,51 @@ impl eframe::App for App {
         self.guard_close(ctx);
         let mut action = None;
 
-        egui::SidePanel::left("nav")
-            .exact_width(250.0)
+        egui::Panel::left("nav")
+            .exact_size(250.0)
             .resizable(false)
             .frame(
-                Frame::none()
+                Frame::new()
                     .fill(SIDEBAR)
-                    .inner_margin(Margin::symmetric(14.0, 16.0))
-                    .stroke(Stroke::new(1.0_f32, BORDER)),
+                    .inner_margin(Margin::symmetric(14, 16)),
             )
-            .show(ctx, |ui| self.ui_sidebar(ui));
+            .show(ui, |ui| self.ui_sidebar(ui));
 
-        egui::TopBottomPanel::bottom("status")
-            .exact_height(38.0)
+        egui::Panel::bottom("status")
+            .exact_size(39.0)
             .frame(
-                Frame::none()
+                Frame::new()
                     .fill(SIDEBAR)
-                    .inner_margin(Margin::symmetric(16.0, 6.0))
-                    .stroke(Stroke::new(1.0_f32, BORDER)),
+                    .inner_margin(Margin::symmetric(16, 4)),
             )
-            .show(ctx, |ui| self.ui_statusbar(ui));
+            .show(ui, |ui| self.ui_statusbar(ui));
 
         if self.show_log {
-            egui::TopBottomPanel::bottom("log")
+            egui::Panel::bottom("log")
                 .resizable(true)
-                .default_height(200.0)
-                .min_height(90.0)
+                .default_size(200.0)
+                .min_size(90.0)
                 .frame(
-                    Frame::none()
+                    Frame::new()
                         .fill(CONSOLE)
-                        .inner_margin(Margin::symmetric(16.0, 10.0)),
+                        .inner_margin(Margin::symmetric(16, 10)),
                 )
-                .show(ctx, |ui| self.ui_log(ui));
+                .show(ui, |ui| self.ui_log(ui));
         }
 
         egui::CentralPanel::default()
-            .frame(Frame::none().fill(BG))
-            .show(ctx, |ui| {
+            .frame(Frame::new().fill(BG))
+            .show(ui, |ui| {
                 ScrollArea::vertical()
                     .id_salt(("page", self.page))
                     .auto_shrink([false; 2])
                     .show(ui, |ui| {
-                        Frame::none()
+                        Frame::new()
                             .inner_margin(Margin {
-                                left: 32.0,
-                                right: 32.0,
-                                top: 28.0,
-                                bottom: 28.0,
+                                left: 32,
+                                right: 32,
+                                top: 28,
+                                bottom: 28,
                             })
                             .show(ui, |ui| {
                                 ui.set_max_width(ui.available_width().min(960.0));

@@ -58,7 +58,7 @@ impl App {
                             if ui
                                 .add_enabled(
                                     !self.busy(),
-                                    egui::Button::new("Refresh").rounding(8.0),
+                                    egui::Button::new("Refresh").corner_radius(8.0),
                                 )
                                 .on_hover_text("Refresh")
                                 .clicked()
@@ -113,7 +113,7 @@ impl App {
                                 } else {
                                     ("Stable", MUTED)
                                 };
-                                let resp = Frame::none()
+                                let resp = Frame::new()
                                     .fill(if browsed {
                                         tint(ACCENT, 30)
                                     } else {
@@ -123,8 +123,8 @@ impl App {
                                         1.0_f32,
                                         if browsed { ACCENT } else { BORDER },
                                     ))
-                                    .rounding(10.0)
-                                    .inner_margin(Margin::symmetric(12.0, 8.0))
+                                    .corner_radius(10.0)
+                                    .inner_margin(Margin::symmetric(12, 8))
                                     .show(ui, |ui| {
                                         ui.set_width(ui.available_width());
                                         ui.horizontal(|ui| {
@@ -304,10 +304,10 @@ impl App {
         if body.trim().is_empty() {
             ui.label(RichText::new("No release notes.").color(MUTED));
         } else {
-            Frame::none()
+            Frame::new()
                 .fill(CARD_INNER)
-                .rounding(10.0)
-                .inner_margin(Margin::symmetric(14.0, 10.0))
+                .corner_radius(10.0)
+                .inner_margin(Margin::symmetric(14, 10))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ScrollArea::vertical()
