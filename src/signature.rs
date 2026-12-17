@@ -7,7 +7,7 @@ use anyhow::{anyhow, bail, Context, Result};
 use rsa::pkcs1v15::{Signature, VerifyingKey};
 use rsa::pkcs8::DecodePublicKey;
 use rsa::signature::Verifier;
-use rsa::RsaPublicKey;
+use rsa::PublicKey;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::io::Read;
@@ -102,7 +102,7 @@ pub fn check_archive_with_keys(path: &Path, version: &str, keys: &[&[u8]]) -> Re
     let signature =
         Signature::try_from(sig.as_slice()).map_err(|_| anyhow!("malformed signature: refused"))?;
     let trusted = keys.iter().any(|der| {
-        RsaPublicKey::from_public_key_der(der)
+        PublicKey::from_public_key_der(der)
             .map(|key| {
                 VerifyingKey::<Sha256>::new(key)
                     .verify(&list, &signature)
@@ -159,17 +159,17 @@ mod tests {
     use rsa::pkcs1v15::SigningKey;
     use rsa::pkcs8::EncodePublicKey;
     use rsa::signature::{SignatureEncoding, Signer};
-    use rsa::RsaPrivateKey;
+    use rsa::PrivateKey;
 
     const V: &str = "9.9.9";
 
     struct Kit {
-        key: RsaPrivateKey,
+        key: PrivateKey,
         public_der: Vec<u8>,
     }
 
     fn kit() -> Kit {
-        let key = RsaPrivateKey::new(&mut rand::thread_rng(), 1024).unwrap();
+        let key = PrivateKey::new(&mut rand::rng(), 1024).unwrap();
         let public_der = key
             .to_public_key()
             .to_public_key_der()
@@ -320,7 +320,7 @@ mod tests {
     #[test]
     fn project_key_is_valid() {
         for der in PROJECT_KEYS {
-            assert!(RsaPublicKey::from_public_key_der(der).is_ok());
+            assert!(PublicKey::from_public_key_der(der).is_ok());
         }
     }
 
