@@ -122,28 +122,32 @@ impl Release {
     /// The release notes say it was not tried in a car yet.
     pub fn not_tried_in_car(&self) -> bool {
         let body = self.body.as_deref().unwrap_or("").to_lowercase();
-        if [
-            "pas encore essayée en voiture",
-            "not yet tried in a car",
-            "not tried in a car yet",
-        ]
-        .iter()
-        .any(|s| body.contains(s))
-        {
-            return true;
+        let summary = body
+            .trim_start()
+            .split("\n\n")
+            .next()
+            .unwrap_or("")
+            .replace("n't", " not");
+        let mut in_car = false;
+        for sentence in summary.split(['.', ';', '!', '?', '\n']) {
+            let words: Vec<&str> = sentence
+                .split(|c: char| !c.is_alphanumeric())
+                .filter(|w| !w.is_empty())
+                .collect();
+            let has = |list: &[&str]| words.iter().any(|w| list.contains(w));
+            if !(has(&["tried", "essayée", "essayé", "essayées", "essayés"])
+                && has(&["car", "cars", "voiture"]))
+            {
+                continue;
+            }
+            if has(&["not", "never", "pas", "jamais"]) {
+                return true;
+            }
+            in_car = true;
         }
-        let summary = body.split("\n\n").next().unwrap_or("");
         let pc_only = ["tested on pc", "testée sur pc", "testé sur pc"]
             .iter()
             .any(|s| summary.contains(s));
-        let in_car = [
-            "tried on a car",
-            "tried in a car",
-            "essayée en voiture",
-            "essayé en voiture",
-        ]
-        .iter()
-        .any(|s| summary.contains(s));
         pc_only && !in_car
     }
 
@@ -504,6 +508,13 @@ mod tests {
             "Release candidate. Tested on PC and under QEMU with the car's libraries; \
              its change is not yet tried on a 2024 unit.",
             "Release candidate. Tested on PC and under QEMU, **not tried in a car yet**.",
+            "Stable version, **tested on PC** and under QEMU with the car's libraries; \
+             this build was not tried in a car. A test build with most of it (1.0.1-alpha.7) \
+             ran in the reference car, a 2019 BMW G20 (iDrive software `202111011321`, wireless), \
+             for five minutes at a standstill: the lines below say what that showed. \
+             Published without a release candidate.",
+            "Version stable, testée sur PC, pas encore essayée en voiture.",
+            "Stable version, tested on PC. It wasn't tried in a car.",
         ] {
             assert!(
                 release(&format!("{pc_only}{more}")).not_tried_in_car(),
@@ -514,6 +525,11 @@ mod tests {
             "Release candidate. Tested on PC and under QEMU with the car's libraries; \
              its two changes were also tried on a car (see below).",
             "Stable version, tried in a car on the reference G20.",
+            "First stable version. Tried in the reference car, a 2019 BMW G20 \
+             (iDrive software `202111011321`), with a test build of this version; \
+             tested on PC and under QEMU with the car's libraries. Other cars are reported \
+             by their owners: see [compatibility](https://github.com/Jiraiya43/EntryNav2-Android-Auto/blob/v1.0.0/docs/COMPATIBILITY.md).",
+            "Version stable, testée sur PC et essayée en voiture.",
             "",
         ] {
             assert!(
