@@ -441,6 +441,10 @@ mod tests {
             version_from_filename("entrynav2-android-auto-0.13.0-rc.9-armhf.tar").as_deref(),
             Some("0.13.0-rc.9")
         );
+        assert_eq!(
+            version_from_filename("entrynav2-android-auto-1.1.0-armhf.tar").as_deref(),
+            Some("1.1.0")
+        );
         assert_eq!(version_from_filename("entry-aad-0.11.0.tar"), None);
         assert_eq!(
             version_from_filename("entrynav2-android-auto-x;rm-armhf.tar"),
@@ -464,13 +468,20 @@ mod tests {
             "0.13.0-rc.1",
             "0.13.0-rc.9",
             "0.13.0-rc.10",
+            "0.13.0-rc.23",
             "0.13.0",
+            "1.0.0",
+            "1.0.1-alpha.7",
+            "1.1.0",
+            "1.9.0",
+            "1.10.0",
         ];
         for w in order.windows(2) {
             assert_eq!(compare_versions(w[0], w[1]), Less, "{} < {}", w[0], w[1]);
             assert_eq!(compare_versions(w[1], w[0]), Greater);
         }
         assert_eq!(compare_versions("0.12.0", "v0.12.0"), Equal);
+        assert_eq!(compare_versions("1.0", "1.0.0"), Equal);
     }
 
     #[test]
@@ -566,6 +577,13 @@ mod tests {
         assert!(newer_installer(&release("v0.2.0", true), "0.1.0", "a.exe").is_none());
         assert!(newer_installer(&release("v0.2.0", false), "0.1.0", "c.zip").is_none());
         assert!(newer_installer(&release("v0.2;rm", false), "0.1.0", "a.exe").is_none());
+        assert_eq!(
+            newer_installer(&release("v1.0.0", false), "0.3.0", "a.exe")
+                .unwrap()
+                .version,
+            "1.0.0"
+        );
+        assert!(newer_installer(&release("v0.3.0", false), "1.0.0", "a.exe").is_none());
         assert!(check_url_in(INSTALLER_REPO, &asset("a.exe").browser_download_url).is_ok());
         assert!(check_url(&asset("a.exe").browser_download_url).is_err());
     }

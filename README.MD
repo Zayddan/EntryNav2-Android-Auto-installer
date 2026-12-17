@@ -44,12 +44,21 @@ On macOS, updates only work when the app is in the **Applications** folder.
 - SSH enabled on the head unit.
 - The head unit's root password. It is not provided by this app or by the project.
 
+## Supported versions
+
+- EntryNav2-Android-Auto **0.12.0-rc.12 and newer, 1.x included**.
+- Older releases (`entry-aad-…` archives) have their own installation procedure: follow the `INSTALLATION.md` inside
+  their archive.
+- Releases signed by the project (0.13.0-rc.10 and newer) are checked against the project's key, older ones against
+  their published SHA-256.
+
 ## Usage
 
 1. Park the car, plug the ENET cable into the OBD port and the computer, and turn the ignition on.
 2. **Connect**: the default address is `169.254.1.0`, user `root`. The app shows the installed version and whether an
    update is available.
-3. **Version**: choose a release from GitHub, or a local `.tar` archive.
+3. **Version**: choose a release from GitHub, or a local `.tar` archive. Pre-releases are hidden unless you turn
+   them on, and releases whose notes say they were not tried in a car are marked.
 4. **Check**: the archive is verified on the computer (project signature or SHA-256), then on the car with the
    project's compatibility test. Nothing is installed at this step.
 5. **Install**: the current version is replaced and the head unit restarts. Your settings are kept.
